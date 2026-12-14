@@ -1,6 +1,11 @@
 const std = @import("std");
 const lizp = @import("lizp");
 
+const Rect = lizp.synthesizeType(lizp.read(
+    \\(struct (field width i64) (field height i64))
+));
+const area = lizp.Fn2("(* w h)", "w", "h");
+
 // Comptime lisp evaluation
 const answer = lizp.run("(+ 1 2)");
 const fib_10 = lizp.run(
@@ -30,6 +35,9 @@ const fib = lizp.RecFn1("(if (< n 2) n (+ (self (- n 1)) (self (- n 2))))", "sel
 
 pub fn main() void {
     const print = std.debug.print;
+
+    const rect = Rect{ .width = 6, .height = 7 };
+    print("Area = {d}\n", .{area(rect.width, rect.height)});
 
     print("=== comptime eval ===\n", .{});
     print("(+ 1 2) = {s}\n", .{answer});

@@ -436,7 +436,7 @@ test "synthesize struct" {
     const User = comptime bridge.synthesizeType(lisp.read(
         "(struct (field name string) (field age int) (field active bool))",
     ));
-    try testing.expectEqual(@as(usize, 3), @typeInfo(User).@"struct".fields.len);
+    try testing.expectEqual(@as(usize, 3), @typeInfo(User).@"struct".field_names.len);
 }
 
 test "synthesize enum" {
@@ -444,7 +444,7 @@ test "synthesize enum" {
         "(enum red green blue)",
     ));
     const info = @typeInfo(Color).@"enum";
-    try testing.expectEqual(@as(usize, 3), info.fields.len);
+    try testing.expectEqual(@as(usize, 3), info.field_names.len);
 }
 
 test "synthesize union" {
@@ -452,7 +452,7 @@ test "synthesize union" {
         "(union (variant circle f64) (variant rect i64))",
     ));
     const info = @typeInfo(Shape).@"union";
-    try testing.expectEqual(@as(usize, 2), info.fields.len);
+    try testing.expectEqual(@as(usize, 2), info.field_names.len);
 }
 
 test "synthesize array" {
@@ -480,7 +480,7 @@ test "synthesize protocol" {
         "(protocol (message Ping (field seq int)) (message Pong (field seq int) (field data string)))",
     ));
     const info = @typeInfo(Msg).@"union";
-    try testing.expectEqual(@as(usize, 2), info.fields.len);
+    try testing.expectEqual(@as(usize, 2), info.field_names.len);
 }
 
 test "effect set" {

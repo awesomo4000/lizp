@@ -41,8 +41,8 @@ pub fn main(init: std.process.Init) !void {
         try stdout.print("{d: >3}  {s: <22} eval={d} ctx={d}", .{
             event.header.id.ordinal,
             @tagName(event.kind()),
-            @intFromEnum(event.header.evaluation),
-            @intFromEnum(event.header.context),
+            @backingInt(event.header.evaluation),
+            @backingInt(event.header.context),
         });
         if (event.header.span) |source_span| {
             const view = runtime.sourceView(source_span.source).?;

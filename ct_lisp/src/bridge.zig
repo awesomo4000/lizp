@@ -61,7 +61,7 @@ fn synthesizeStruct(comptime spec: Value) type {
 
     var field_names: [field_count][]const u8 = undefined;
     var field_types: [field_count]type = undefined;
-    var field_attrs: [field_count]std.builtin.Type.StructField.Attributes = undefined;
+    var field_attrs: [field_count]std.builtin.Type.Struct.FieldAttributes = undefined;
     var i: usize = 0;
     var cur = fields_list;
     while (cur != .nil) : ({
@@ -115,7 +115,7 @@ fn synthesizeUnion(comptime spec: Value) type {
 
     var field_names: [count][]const u8 = undefined;
     var field_types: [count]type = undefined;
-    var field_attrs: [count]std.builtin.Type.UnionField.Attributes = undefined;
+    var field_attrs: [count]std.builtin.Type.Union.FieldAttributes = undefined;
     const TagInt = std.math.IntFittingRange(0, if (count == 0) 0 else count - 1);
     var tag_values: [count]TagInt = undefined;
     var i: usize = 0;
@@ -167,29 +167,18 @@ pub fn verifyType(comptime T: type, comptime assertions: Value) void {
 }
 
 fn verifyHasField(comptime T: type, comptime name: []const u8, comptime expected_type: []const u8) void {
-    const fields = @typeInfo(T).@"struct".fields;
-    for (fields) |f| {
-        if (eql(f.name, name)) {
-            if (f.type != primitiveType(expected_type)) {
-                @compileError("field '" ++ name ++ "' has wrong type");
-            }
-            return;
-        }
+    if (!@hasField(T, name)) @compileError("missing required field: " ++ name);
+    if (@FieldType(T, name) != primitiveType(expected_type)) {
+        @compileError("field '" ++ name ++ "' has wrong type");
     }
-    @compileError("missing required field: " ++ name);
 }
 
 fn verifyNoField(comptime T: type, comptime name: []const u8) void {
-    const fields = @typeInfo(T).@"struct".fields;
-    for (fields) |f| {
-        if (eql(f.name, name)) {
-            @compileError("forbidden field present: " ++ name);
-        }
-    }
+    if (@hasField(T, name)) @compileError("forbidden field present: " ++ name);
 }
 
 fn verifyFieldCount(comptime T: type, comptime expected: usize) void {
-    const actual = @typeInfo(T).@"struct".fields.len;
+    const actual = @typeInfo(T).@"struct".field_names.len;
     if (actual != expected) {
         @compileError("expected " ++ lisp.printValue(Value{ .integer = @intCast(expected) }) ++
             " fields, got " ++ lisp.printValue(Value{ .integer = @intCast(actual) }));
@@ -209,7 +198,7 @@ pub fn synthesizeProtocol(comptime spec: Value) type {
 
     var field_names: [count][]const u8 = undefined;
     var field_types: [count]type = undefined;
-    var field_attrs: [count]std.builtin.Type.UnionField.Attributes = undefined;
+    var field_attrs: [count]std.builtin.Type.Union.FieldAttributes = undefined;
     const TagInt = std.math.IntFittingRange(0, if (count == 0) 0 else count - 1);
     var tag_values: [count]TagInt = undefined;
 
@@ -249,7 +238,7 @@ pub fn EffectSet(comptime effects: Value) type {
 
     var field_names: [count][]const u8 = undefined;
     var field_types: [count]type = undefined;
-    var field_attrs: [count]std.builtin.Type.StructField.Attributes = undefined;
+    var field_attrs: [count]std.builtin.Type.Struct.FieldAttributes = undefined;
     var i: usize = 0;
     var cur = effects;
     while (cur != .nil) : ({
@@ -266,32 +255,21 @@ pub fn EffectSet(comptime effects: Value) type {
 }
 
 pub fn hasEffect(comptime T: type, comptime name: []const u8) bool {
-    const fields = @typeInfo(T).@"struct".fields;
-    for (fields) |f| {
-        if (eql(f.name, name)) return true;
-    }
-    return false;
+    return @hasField(T, name);
 }
 
 pub fn removeEffect(comptime T: type, comptime name: []const u8) type {
-    const fields = @typeInfo(T).@"struct".fields;
-    var new_count: usize = 0;
-    for (fields) |f| {
-        if (!eql(f.name, name)) new_count += 1;
-    }
+    const info = @typeInfo(T).@"struct";
+    const new_count = info.field_names.len - @intFromBool(@hasField(T, name));
     var field_names: [new_count][]const u8 = undefined;
     var field_types: [new_count]type = undefined;
-    var field_attrs: [new_count]std.builtin.Type.StructField.Attributes = undefined;
+    var field_attrs: [new_count]std.builtin.Type.Struct.FieldAttributes = undefined;
     var j: usize = 0;
-    for (fields) |f| {
-        if (!eql(f.name, name)) {
-            field_names[j] = f.name;
-            field_types[j] = f.type;
-            field_attrs[j] = .{
-                .@"comptime" = f.is_comptime,
-                .@"align" = f.alignment,
-                .default_value_ptr = f.default_value_ptr,
-            };
+    for (info.field_names, info.field_types, info.field_attrs) |field_name, FieldType, attrs| {
+        if (!eql(field_name, name)) {
+            field_names[j] = field_name;
+            field_types[j] = FieldType;
+            field_attrs[j] = attrs;
             j += 1;
         }
     }
@@ -299,7 +277,7 @@ pub fn removeEffect(comptime T: type, comptime name: []const u8) type {
 }
 
 pub fn isPure(comptime T: type) bool {
-    return @typeInfo(T).@"struct".fields.len == 0;
+    return @typeInfo(T).@"struct".field_names.len == 0;
 }
 
 // --- Dependent type style: value-indexed types ---

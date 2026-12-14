@@ -107,16 +107,56 @@ const BinOp = enum { add, sub, mul, div, mod, eq, lt, gt, le, ge };
 
 fn binOpFn(comptime op: BinOp) fn (i64, i64) i64 {
     return switch (op) {
-        .add => struct { fn f(a: i64, b: i64) i64 { return a + b; } }.f,
-        .sub => struct { fn f(a: i64, b: i64) i64 { return a - b; } }.f,
-        .mul => struct { fn f(a: i64, b: i64) i64 { return a * b; } }.f,
-        .div => struct { fn f(a: i64, b: i64) i64 { return @divTrunc(a, b); } }.f,
-        .mod => struct { fn f(a: i64, b: i64) i64 { return @mod(a, b); } }.f,
-        .eq => struct { fn f(a: i64, b: i64) i64 { return @intFromBool(a == b); } }.f,
-        .lt => struct { fn f(a: i64, b: i64) i64 { return @intFromBool(a < b); } }.f,
-        .gt => struct { fn f(a: i64, b: i64) i64 { return @intFromBool(a > b); } }.f,
-        .le => struct { fn f(a: i64, b: i64) i64 { return @intFromBool(a <= b); } }.f,
-        .ge => struct { fn f(a: i64, b: i64) i64 { return @intFromBool(a >= b); } }.f,
+        .add => struct {
+            fn f(a: i64, b: i64) i64 {
+                return a + b;
+            }
+        }.f,
+        .sub => struct {
+            fn f(a: i64, b: i64) i64 {
+                return a - b;
+            }
+        }.f,
+        .mul => struct {
+            fn f(a: i64, b: i64) i64 {
+                return a * b;
+            }
+        }.f,
+        .div => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @divTrunc(a, b);
+            }
+        }.f,
+        .mod => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @mod(a, b);
+            }
+        }.f,
+        .eq => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @intFromBool(a == b);
+            }
+        }.f,
+        .lt => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @intFromBool(a < b);
+            }
+        }.f,
+        .gt => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @intFromBool(a > b);
+            }
+        }.f,
+        .le => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @intFromBool(a <= b);
+            }
+        }.f,
+        .ge => struct {
+            fn f(a: i64, b: i64) i64 {
+                return @intFromBool(a >= b);
+            }
+        }.f,
     };
 }
 

@@ -129,7 +129,7 @@ pub const Spec = struct {
 test "conditions format without allocation" {
     const testing = std.testing;
     const value = Condition.initFormat(
-        @enumFromInt(1),
+        @fromBackingInt(@intCast(1)),
         .type_mismatch,
         .evaluate,
         7,

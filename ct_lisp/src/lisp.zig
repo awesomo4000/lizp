@@ -510,7 +510,7 @@ fn builtinNot(args: *const Value, _: Env) Value {
 }
 
 fn valueEql(a: Value, b: Value) bool {
-    if (@intFromEnum(a) != @intFromEnum(b)) return false;
+    if (@backingInt(a) != @backingInt(b)) return false;
     return switch (a) {
         .nil => true,
         .integer => a.integer == b.integer,

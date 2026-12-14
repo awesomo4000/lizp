@@ -483,6 +483,9 @@ pub const Runtime = struct {
     }
 
     pub fn deinit(self: *Runtime) void {
+        // Poolside releases slot storage. Lizp owns the live payloads.
+        var objects = self.heap.iterator();
+        while (objects.next()) |entry| entry.value.deinit(self.allocator);
         self.heap.deinit();
         self.symbols.deinit();
         for (self.symbol_names.items) |name| self.allocator.free(name);
@@ -535,7 +538,7 @@ pub const Runtime = struct {
             self.nextConditionId(),
             conditionCodeFromError(err),
             self.current_phase,
-            @intFromEnum(self.current_context),
+            @backingInt(self.current_context),
             span,
             origin,
             format,
@@ -562,7 +565,7 @@ pub const Runtime = struct {
             self.nextConditionId(),
             spec.code,
             .native,
-            @intFromEnum(self.current_context),
+            @backingInt(self.current_context),
             self.current_span,
             self.current_origin,
             spec.message,
@@ -683,16 +686,16 @@ pub const Runtime = struct {
     }
 
     fn nextEvaluationId(self: *Runtime) observation.EvaluationId {
-        return @enumFromInt(self.takeOrdinal(&self.next_evaluation_ordinal));
+        return @fromBackingInt(@intCast(self.takeOrdinal(&self.next_evaluation_ordinal)));
     }
 
     fn nextConditionId(self: *Runtime) ConditionId {
-        return @enumFromInt(self.takeOrdinal(&self.next_condition_ordinal));
+        return @fromBackingInt(@intCast(self.takeOrdinal(&self.next_condition_ordinal)));
     }
 
     fn nextContextId(self: *Runtime) observation.ContextId {
         if (self.observer == null) return .none;
-        return @enumFromInt(self.takeOrdinal(&self.next_context_ordinal));
+        return @fromBackingInt(@intCast(self.takeOrdinal(&self.next_context_ordinal)));
     }
 
     fn entityId(reference: ObjectRef) observation.EntityId {
@@ -752,11 +755,11 @@ pub const Runtime = struct {
         if (bytes.len > std.math.maxInt(u32)) return error.OutOfCapacity;
         if (self.sources.items.len >= std.math.maxInt(u64) - 1) return error.OutOfCapacity;
 
-        const id: SourceId = @enumFromInt(self.sources.items.len + 1);
+        const id: SourceId = @fromBackingInt(@intCast(self.sources.items.len + 1));
         const owned_name = if (name) |provided|
             try self.allocator.dupe(u8, provided)
         else
-            try std.fmt.allocPrint(self.allocator, "source://{d}", .{@intFromEnum(id)});
+            try std.fmt.allocPrint(self.allocator, "source://{d}", .{@backingInt(id)});
         errdefer self.allocator.free(owned_name);
         const owned_bytes = try self.allocator.dupe(u8, bytes);
         errdefer self.allocator.free(owned_bytes);
@@ -772,7 +775,7 @@ pub const Runtime = struct {
     /// Returns borrowed immutable source metadata. The name and byte slices
     /// remain valid until Runtime.deinit().
     pub fn sourceView(self: *const Runtime, id: SourceId) ?SourceView {
-        const ordinal = @intFromEnum(id);
+        const ordinal = @backingInt(id);
         if (ordinal == 0) return null;
         const index = ordinal - 1;
         if (index >= self.sources.items.len) return null;
@@ -815,7 +818,7 @@ pub const Runtime = struct {
         if (self.expansion_origins.items.len >= std.math.maxInt(u64) - 1) {
             return error.OutOfCapacity;
         }
-        const id: ExpansionOriginId = @enumFromInt(self.expansion_origins.items.len + 1);
+        const id: ExpansionOriginId = @fromBackingInt(@intCast(self.expansion_origins.items.len + 1));
         try self.expansion_origins.append(self.allocator, .{
             .id = id,
             .expander = expander,
@@ -827,7 +830,7 @@ pub const Runtime = struct {
 
     /// Returns one immutable surface-lowering provenance record.
     pub fn expansionOrigin(self: *const Runtime, id: ExpansionOriginId) ?ExpansionOrigin {
-        const ordinal = @intFromEnum(id);
+        const ordinal = @backingInt(id);
         if (ordinal == 0) return null;
         const index = ordinal - 1;
         if (index >= self.expansion_origins.items.len) return null;
@@ -933,7 +936,7 @@ pub const Runtime = struct {
         _ = try self.expectEnvironmentConst(source);
 
         const destination = try self.newEnvironmentWithPolicy(null, options.language);
-        errdefer std.debug.assert(self.heap.destroy(toHeapHandle(destination)));
+        errdefer self.destroyObject(toHeapHandle(destination));
 
         if (options.allow) |allowed_names| {
             for (allowed_names) |name| {
@@ -3339,7 +3342,8 @@ pub const Runtime = struct {
         const handle = try self.heap.create(object);
         const reference = fromHeapHandle(handle);
         if (self.active_evaluations != 0) {
-            errdefer std.debug.assert(self.heap.destroy(handle));
+            // On failure the caller still owns the payload.
+            errdefer std.debug.assert(self.heap.discard(handle));
             try self.evaluation_allocations.append(self.allocator, reference);
             self.evaluation_allocations_since_gc += 1;
         }
@@ -3352,6 +3356,11 @@ pub const Runtime = struct {
             });
         }
         return reference;
+    }
+
+    fn destroyObject(self: *Runtime, handle: Heap.Handle) void {
+        var object = self.heap.take(handle).?;
+        object.deinit(self.allocator);
     }
 
     fn getObject(self: *Runtime, reference: ObjectRef) ?*Object {
@@ -3452,7 +3461,7 @@ pub const Runtime = struct {
                     .kind = objectKind(object.*),
                 },
             });
-            std.debug.assert(self.heap.destroy(handle));
+            self.destroyObject(handle);
         }
         const after = self.heap.liveCount();
         _ = self.publish(.{
@@ -3510,7 +3519,7 @@ pub const Runtime = struct {
                         .kind = objectKind(object.*),
                     },
                 });
-                std.debug.assert(self.heap.destroy(handle));
+                self.destroyObject(handle);
                 reclaimed += 1;
             }
         }
@@ -4886,7 +4895,7 @@ test "observation journal records the semantic evaluation path" {
         "(begin (define (inc x) (+ x 1)) (inc 41))",
     );
     try testing.expectEqual(@as(i64, 42), result.integer);
-    const source_id: SourceId = @enumFromInt(runtime.sourceCount());
+    const source_id: SourceId = @fromBackingInt(@intCast(runtime.sourceCount()));
 
     const expected = [_]EventKind{
         .evaluation_started,

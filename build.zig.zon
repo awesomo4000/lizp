@@ -2,7 +2,7 @@
     .name = .lizp,
     .version = "0.3.3",
     .fingerprint = 0x92678748fcb4be74,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .poolside = .{ .path = "vendor/poolside" },
     },

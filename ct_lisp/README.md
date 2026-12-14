@@ -1,5 +1,7 @@
 # lizp
 
+[Comptime guide and worked examples](../docs/comptime.md) · [Runtime guide](../docs/runtime.md)
+
 A lisp that runs entirely inside Zig's comptime evaluator. S-expressions go in at build time, native code comes out. No runtime interpreter.
 
 > Lisp turtles all the way down until there's a ziguana.
@@ -51,7 +53,7 @@ The compiler supports a subset for native codegen:
 
 ## Build
 
-Requires Zig 0.16.0.
+Requires Zig 0.17.1.
 
 ```bash
 zig build run    # build and run the example

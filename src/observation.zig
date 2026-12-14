@@ -106,7 +106,7 @@ pub const EventKind = enum(u8) {
     object_reclaimed,
 };
 
-const event_kind_count = @typeInfo(EventKind).@"enum".fields.len;
+const event_kind_count = @typeInfo(EventKind).@"enum".field_names.len;
 const all_event_bits: u64 = if (event_kind_count == 64)
     std.math.maxInt(u64)
 else
@@ -150,7 +150,7 @@ pub const EventMask = struct {
     }
 
     fn bitFor(kind: EventKind) u64 {
-        return @as(u64, 1) << @intCast(@intFromEnum(kind));
+        return @as(u64, 1) << @intCast(@backingInt(kind));
     }
 };
 
@@ -365,19 +365,19 @@ test "fixed journal preserves order and reports overwritten events" {
     };
     _ = observer.on_event(observer.context, .{
         .header = base,
-        .data = .{ .condition_raised = .{ .condition = @enumFromInt(1), .code = .internal, .phase = .runtime } },
+        .data = .{ .condition_raised = .{ .condition = @fromBackingInt(@intCast(1)), .code = .internal, .phase = .runtime } },
     });
     var second = base;
     second.id.ordinal = 2;
     _ = observer.on_event(observer.context, .{
         .header = second,
-        .data = .{ .condition_raised = .{ .condition = @enumFromInt(2), .code = .internal, .phase = .runtime } },
+        .data = .{ .condition_raised = .{ .condition = @fromBackingInt(@intCast(2)), .code = .internal, .phase = .runtime } },
     });
     var third = base;
     third.id.ordinal = 3;
     _ = observer.on_event(observer.context, .{
         .header = third,
-        .data = .{ .condition_raised = .{ .condition = @enumFromInt(3), .code = .internal, .phase = .runtime } },
+        .data = .{ .condition_raised = .{ .condition = @fromBackingInt(@intCast(3)), .code = .internal, .phase = .runtime } },
     });
 
     try std.testing.expectEqual(@as(usize, 2), journal.count());
